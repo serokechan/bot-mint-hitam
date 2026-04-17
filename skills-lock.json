@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "skills": {
+    "opensea": {
+      "source": "ProjectOpenSea/opensea-skill",
+      "sourceType": "github",
+      "computedHash": "416441377f02f44fe4290755dadcd3227b01100092337b8f848855683fab9d91"
+    }
+  }
+}
