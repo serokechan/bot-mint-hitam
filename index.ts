@@ -1,5 +1,6 @@
 import { runBot } from "./src/bot";
 import { loadConfig } from "./src/config";
+import { describeGasConfig } from "./src/gas";
 import { logger } from "./src/logger";
 import { createOpenSeaClient, resolveOpenSeaApiKey } from "./src/opensea";
 import { assertEthereumRpc, createTransactionSender, getWalletAddress, loadPrivateKey } from "./src/wallet";
@@ -27,6 +28,8 @@ async function main() {
     mode: "ethereum-only",
   });
 
+  logger.info("gas mode selected", describeGasConfig(config.gas));
+
   if (dryRun) {
     logger.info("dry-run mode enabled");
     await runBot({
@@ -46,7 +49,7 @@ async function main() {
   const privateKey = await loadPrivateKey();
   await assertEthereumRpc(config.rpcUrl as string);
   const minterAddress = getWalletAddress(privateKey);
-  const sendTransaction = createTransactionSender(config.rpcUrl as string, privateKey);
+  const sendTransaction = createTransactionSender(config.rpcUrl as string, privateKey, config.gas);
 
   logger.info("wallet loaded", {
     address: minterAddress,

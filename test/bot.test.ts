@@ -26,6 +26,9 @@ function createConfig(maxPriceEth = 0.03): AppConfig {
   return {
     pollIntervalMs: 15_000,
     rpcUrl: "https://eth.example",
+    gas: {
+      mode: "auto",
+    },
     collections: [
       {
         slug: "golden-mane-garden",

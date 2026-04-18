@@ -68,6 +68,10 @@ Contoh untuk free mint:
 {
   "pollIntervalMs": 3000,
   "rpcUrl": "https://eth-mainnet.g.alchemy.com/v2/YOUR_RPC_KEY",
+  "gas": {
+    "mode": "preset",
+    "preset": "normal"
+  },
   "collections": [
     {
       "slug": "theoremnft-official",
@@ -83,11 +87,28 @@ Contoh untuk free mint:
 Arti field:
 - `pollIntervalMs`: interval cek dalam milidetik
 - `rpcUrl`: RPC Ethereum mainnet
+- `gas`: konfigurasi gas transaksi di level atas
+- `gas.mode`: `auto`, `manual`, atau `preset`
+- `gas.preset`: salah satu `slow`, `normal`, `fast`, `turbo` kalau `mode` adalah `preset`
+- `gas.maxFeePerGasGwei`: wajib kalau `mode` adalah `manual`
+- `gas.maxPriorityFeePerGasGwei`: wajib kalau `mode` adalah `manual`
+- `gas.gasLimit`: opsional kalau `mode` adalah `manual`
 - `slug`: slug collection OpenSea
 - `chain`: harus `ethereum`
 - `enabled`: aktif / nonaktif
 - `maxPriceEth`: batas harga mint
 - `quantity`: jumlah mint
+
+Mode gas:
+- `auto`: biarkan provider menentukan gas
+- `manual`: pakai nilai `maxFeePerGasGwei` dan `maxPriorityFeePerGasGwei` yang kamu isi sendiri, plus `gasLimit` opsional
+- `preset`: pakai preset bawaan
+
+Nilai preset:
+- `slow`: `15 / 1` gwei
+- `normal`: `25 / 2` gwei
+- `fast`: `40 / 3` gwei
+- `turbo`: `60 / 5` gwei
 
 ## Cara Testing
 
@@ -157,6 +178,9 @@ Mode live akan:
 
 - `watchlist loaded`
   Config berhasil dibaca
+
+- `gas mode selected`
+  Bot berhasil membaca mode gas yang dipilih dan, untuk `manual` atau `preset`, menampilkan nilai efektifnya
 
 - `wallet loaded`
   Wallet siap dipakai live mode

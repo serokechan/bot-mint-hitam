@@ -1,7 +1,17 @@
 import { existsSync } from "node:fs";
 import { JsonRpcProvider, Wallet } from "ethers";
 
+import type { GasConfig } from "./config";
+import { resolveGasOverrides } from "./gas";
 import type { MintTransaction } from "./opensea";
+
+type WalletLike = {
+  sendTransaction(request: Record<string, unknown>): Promise<{ hash: string }>;
+};
+
+type CreateTransactionSenderOptions = {
+  createWallet?(rpcUrl: string, privateKey: string): WalletLike;
+};
 
 export function parsePrivateKey(text: string): string {
   const privateKey = text.trim();
@@ -33,15 +43,22 @@ export function getWalletAddress(privateKey: string): string {
   return new Wallet(privateKey).address;
 }
 
-export function createTransactionSender(rpcUrl: string, privateKey: string) {
-  const provider = new JsonRpcProvider(rpcUrl);
-  const wallet = new Wallet(privateKey, provider);
+export function createTransactionSender(
+  rpcUrl: string,
+  privateKey: string,
+  gasConfig: GasConfig,
+  options: CreateTransactionSenderOptions = {}
+) {
+  const wallet =
+    options.createWallet?.(rpcUrl, privateKey) ?? new Wallet(privateKey, new JsonRpcProvider(rpcUrl));
+  const gasOverrides = resolveGasOverrides(gasConfig);
 
   return async function sendTransaction(transaction: MintTransaction): Promise<string> {
     const response = await wallet.sendTransaction({
       to: transaction.to,
       data: transaction.data,
       value: transaction.value,
+      ...gasOverrides,
     });
 
     return response.hash;

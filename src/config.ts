@@ -1,6 +1,26 @@
 import { existsSync } from "node:fs";
 
 export type SupportedChain = "ethereum";
+export type GasMode = "auto" | "manual" | "preset";
+export type GasPreset = "slow" | "normal" | "fast" | "turbo";
+
+export type AutoGasConfig = {
+  mode: "auto";
+};
+
+export type ManualGasConfig = {
+  mode: "manual";
+  maxFeePerGasGwei: number;
+  maxPriorityFeePerGasGwei: number;
+  gasLimit?: number;
+};
+
+export type PresetGasConfig = {
+  mode: "preset";
+  preset: GasPreset;
+};
+
+export type GasConfig = AutoGasConfig | ManualGasConfig | PresetGasConfig;
 
 export type WatchCollection = {
   slug: string;
@@ -13,6 +33,7 @@ export type WatchCollection = {
 export type AppConfig = {
   pollIntervalMs: number;
   rpcUrl?: string;
+  gas: GasConfig;
   collections: WatchCollection[];
 };
 
@@ -50,6 +71,78 @@ function parseCollection(value: unknown): WatchCollection {
   };
 }
 
+function hasOnlyKeys(value: Record<string, unknown>, allowedKeys: string[], message: string): void {
+  for (const key of Object.keys(value)) {
+    assert(allowedKeys.includes(key), message);
+  }
+}
+
+function assertPositiveNumber(value: unknown, message: string): asserts value is number {
+  assert(typeof value === "number" && Number.isFinite(value) && value > 0, message);
+}
+
+function parseGasConfig(value: unknown): GasConfig {
+  assert(value && typeof value === "object", "watchlist.json: gas is required");
+
+  const gas = value as Record<string, unknown>;
+
+  assert(typeof gas.mode === "string" && gas.mode.length > 0, "watchlist.json: gas.mode is required");
+
+  if (gas.mode === "auto") {
+    hasOnlyKeys(gas, ["mode"], "watchlist.json: gas.mode \"auto\" does not allow extra fields");
+    return { mode: "auto" };
+  }
+
+  if (gas.mode === "manual") {
+    hasOnlyKeys(
+      gas,
+      ["mode", "maxFeePerGasGwei", "maxPriorityFeePerGasGwei", "gasLimit"],
+      "watchlist.json: gas.mode \"manual\" only allows maxFeePerGasGwei, maxPriorityFeePerGasGwei, and optional gasLimit"
+    );
+    assertPositiveNumber(
+      gas.maxFeePerGasGwei,
+      'watchlist.json: gas.maxFeePerGasGwei is required when gas.mode is "manual"'
+    );
+    assertPositiveNumber(
+      gas.maxPriorityFeePerGasGwei,
+      'watchlist.json: gas.maxPriorityFeePerGasGwei is required when gas.mode is "manual"'
+    );
+    assert(
+      gas.maxPriorityFeePerGasGwei <= gas.maxFeePerGasGwei,
+      'watchlist.json: gas.maxPriorityFeePerGasGwei must be <= gas.maxFeePerGasGwei when gas.mode is "manual"'
+    );
+
+    if (gas.gasLimit !== undefined) {
+      assert(
+        typeof gas.gasLimit === "number" && Number.isInteger(gas.gasLimit) && gas.gasLimit > 0,
+        'watchlist.json: gas.gasLimit must be a positive integer when gas.mode is "manual"'
+      );
+    }
+
+    return {
+      mode: "manual",
+      maxFeePerGasGwei: gas.maxFeePerGasGwei,
+      maxPriorityFeePerGasGwei: gas.maxPriorityFeePerGasGwei,
+      gasLimit: gas.gasLimit as number | undefined,
+    };
+  }
+
+  if (gas.mode === "preset") {
+    hasOnlyKeys(gas, ["mode", "preset"], 'watchlist.json: gas.mode "preset" only allows preset');
+    assert(
+      gas.preset === "slow" || gas.preset === "normal" || gas.preset === "fast" || gas.preset === "turbo",
+      'watchlist.json: gas.preset must be one of slow, normal, fast, turbo when gas.mode is "preset"'
+    );
+
+    return {
+      mode: "preset",
+      preset: gas.preset,
+    };
+  }
+
+  throw new Error('watchlist.json: gas.mode must be one of auto, manual, preset');
+}
+
 export function parseConfig(value: unknown, options: ParseOptions): AppConfig {
   assert(value && typeof value === "object", "watchlist.json: root value must be an object");
 
@@ -69,6 +162,7 @@ export function parseConfig(value: unknown, options: ParseOptions): AppConfig {
   return {
     pollIntervalMs: config.pollIntervalMs,
     rpcUrl: typeof config.rpcUrl === "string" ? config.rpcUrl : undefined,
+    gas: parseGasConfig(config.gas),
     collections: config.collections.map(parseCollection),
   };
 }

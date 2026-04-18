@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
+import { parseUnits } from "ethers";
 
-import { assertEthereumRpc, loadPrivateKey, parsePrivateKey } from "../src/wallet";
+import { assertEthereumRpc, createTransactionSender, loadPrivateKey, parsePrivateKey } from "../src/wallet";
 
 describe("parsePrivateKey", () => {
   test("trims surrounding whitespace", () => {
@@ -34,5 +35,76 @@ describe("assertEthereumRpc", () => {
     await expect(assertEthereumRpc("https://base.example", async () => 8453n)).rejects.toThrow(
       "rpcUrl must point to Ethereum mainnet (chainId 1), received 8453"
     );
+  });
+});
+
+describe("createTransactionSender", () => {
+  test("applies resolved gas overrides when broadcasting", async () => {
+    const requests: Array<Record<string, unknown>> = [];
+    const sendTransaction = createTransactionSender(
+      "https://eth.example",
+      `0x${"1".repeat(64)}`,
+      { mode: "manual", maxFeePerGasGwei: 25, maxPriorityFeePerGasGwei: 2, gasLimit: 300_000 },
+      {
+        createWallet: () => ({
+          sendTransaction: async (request: Record<string, unknown>) => {
+            requests.push(request);
+            return { hash: "0xhash" };
+          },
+        }),
+      }
+    );
+
+    await expect(
+      sendTransaction({
+        to: "0x000000000000000000000000000000000000dEaD",
+        data: "0x1234",
+        value: 5n,
+        chain: "ethereum",
+      })
+    ).resolves.toBe("0xhash");
+
+    expect(requests).toEqual([
+      {
+        to: "0x000000000000000000000000000000000000dEaD",
+        data: "0x1234",
+        value: 5n,
+        maxFeePerGas: parseUnits("25", "gwei"),
+        maxPriorityFeePerGas: parseUnits("2", "gwei"),
+        gasLimit: 300_000,
+      },
+    ]);
+  });
+
+  test("keeps provider-driven gas behavior in auto mode", async () => {
+    const requests: Array<Record<string, unknown>> = [];
+    const sendTransaction = createTransactionSender(
+      "https://eth.example",
+      `0x${"1".repeat(64)}`,
+      { mode: "auto" },
+      {
+        createWallet: () => ({
+          sendTransaction: async (request: Record<string, unknown>) => {
+            requests.push(request);
+            return { hash: "0xhash" };
+          },
+        }),
+      }
+    );
+
+    await sendTransaction({
+      to: "0x000000000000000000000000000000000000dEaD",
+      data: "0x1234",
+      value: 5n,
+      chain: "ethereum",
+    });
+
+    expect(requests).toEqual([
+      {
+        to: "0x000000000000000000000000000000000000dEaD",
+        data: "0x1234",
+        value: 5n,
+      },
+    ]);
   });
 });

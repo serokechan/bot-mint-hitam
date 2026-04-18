@@ -81,6 +81,10 @@ Example for a free mint target:
 {
   "pollIntervalMs": 3000,
   "rpcUrl": "https://eth-mainnet.g.alchemy.com/v2/YOUR_RPC_KEY",
+  "gas": {
+    "mode": "preset",
+    "preset": "normal"
+  },
   "collections": [
     {
       "slug": "theoremnft-official",
@@ -96,11 +100,28 @@ Example for a free mint target:
 Field meanings:
 - `pollIntervalMs`: polling interval in milliseconds
 - `rpcUrl`: Ethereum mainnet RPC URL
+- `gas`: top-level gas config for Ethereum transactions
+- `gas.mode`: `auto`, `manual`, or `preset`
+- `gas.preset`: one of `slow`, `normal`, `fast`, `turbo` when `mode` is `preset`
+- `gas.maxFeePerGasGwei`: required when `mode` is `manual`
+- `gas.maxPriorityFeePerGasGwei`: required when `mode` is `manual`
+- `gas.gasLimit`: optional when `mode` is `manual`
 - `slug`: OpenSea collection slug
 - `chain`: must be `ethereum`
 - `enabled`: enables or disables the target
 - `maxPriceEth`: maximum allowed mint price
 - `quantity`: mint quantity
+
+Gas modes:
+- `auto`: let the provider estimate gas fields
+- `manual`: use the exact `maxFeePerGasGwei` and `maxPriorityFeePerGasGwei` values you provide, with optional `gasLimit`
+- `preset`: use one of the built-in presets
+
+Preset values:
+- `slow`: `15 / 1` gwei
+- `normal`: `25 / 2` gwei
+- `fast`: `40 / 3` gwei
+- `turbo`: `60 / 5` gwei
 
 ## Commands
 
@@ -163,6 +184,9 @@ Live mode will:
 
 - `watchlist loaded`
   The config was loaded successfully.
+
+- `gas mode selected`
+  The bot loaded your selected gas mode and, for `manual` or `preset`, logs the effective values.
 
 - `wallet loaded`
   The wallet is ready for live mode.
